@@ -1,6 +1,6 @@
 name: CI
 on:
-  push: {paths-ignore: ["**.md", "docs/**", "screen/recordings/**"]}
+  push: {paths-ignore: ["**.md", "docs/**", "screen/recordings/**", ".github/workflows/pages.yml"]}
   workflow_dispatch:
 concurrency: {group: ci, cancel-in-progress: true}
 permissions: {contents: read}

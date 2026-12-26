@@ -4,7 +4,9 @@ Your phone shows full signal, but nothing loads. You toggle airplane mode and it
 
 It runs next to an [Open5GS](https://github.com/open5gs/open5gs) 5G core on Kubernetes, finds phones that lost their internet, and has the core reconnect them.
 
-![The 3D screen during a recorded run](docs/screen.png)
+**[Watch a recorded run in 3D](https://ashirkhan007.github.io/self-healing-5g/)**, with and without the watcher. Nothing to install.
+
+[![The 3D screen during a recorded run](docs/screen.png)](https://ashirkhan007.github.io/self-healing-5g/)
 
 ## The problem
 

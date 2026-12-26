@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Throwaway test: does a connected phone come back after a core pod is replaced?
 # Usage: run.sh <part> <address> <repair>
-#   part: upf|smf|amf (which pod is killed), address: pod|service (what the UPF advertises)
+#   part: upf|smf|amf|smf+upf (which pods are killed), address: pod|service (what the UPF advertises)
 #   repair: none|rejoin (30 s later, ask the AMF to have every phone register again)
 set -euo pipefail
 PART=$1 ADDR=$2 REPAIR=$3 CASE="$1 $2 $3" NS=core-5g PH=deployment/ueransim-gnb-ues
@@ -24,7 +24,7 @@ k wait deployment --all --for=condition=Available --timeout=5m
 wait_online 60 || { k rollout restart $PH; k rollout status $PH; sleep 5; wait_online 120; }
 echo "== before"; where
 k get pods -l app.kubernetes.io/name=upf -o name | head -3
-old=$(k get pods -o name | grep "open5gs-$PART-"); echo "== kill $old"
+old=$(k get pods -o name | grep -E "open5gs-(${PART/+/|})-"); echo "== kill" $old
 t0=$(date +%s); k delete $old --wait=false
 state=on; last=$t0
 poked=""

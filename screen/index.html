@@ -145,7 +145,7 @@ function draw(clock = performance.now()) {
   const gone = off && t >= off.t ? (back !== null && t >= back ? back - off.t : t - off.t) : 0;
   $("ctext").textContent = live ? "Live from the cluster" : !gone ? (t < 0 ? "Before the failure" : "Failure") : s.online ? "Back online after" : "No internet for"; $("cnum").textContent = live ? "" : secs(gone);
   const p = s.step.phones, has = (x) => p.some((q) => q.status === x);
-  $("say").textContent = s.down ? `${parts()} killed and must restart` : s.online && !p.some((q) => q.status !== "ok") ? (gone ? "Everything is working again" : "Everything is working") : rec.repair === "off" ? "The network looks healthy, but the phones have no internet" : has("needs-person") ? "The watcher stopped and called a person" : has("repairing") ? "The watcher asks the phones to register again" : has("waiting-for-core") ? "The watcher waits for the core to be ready" : "The watcher checks again before acting";
+  $("say").textContent = s.down ? (rec.kill === "upf" ? "The internet gate is restarting" : "Two parts of the core are restarting") : s.online && !p.some((q) => q.status !== "ok") ? (gone ? "Everything is working again" : "Everything is working") : rec.repair === "off" ? "The network looks healthy, but the phones have no internet" : has("needs-person") ? "The watcher stopped and called a person" : has("repairing") ? "The watcher asks the phones to register again" : has("waiting-for-core") ? "The watcher waits for the core to be ready" : "The watcher checks again before acting";
   for (const li of $("log").children) li.classList.toggle("off", +li.dataset.t > t);
   $("seek").value = Math.round((t - start()) / (rec.watched_ms - start()) * 1000);
   gl?.(s, still ? 0 : clock);

@@ -1,5 +1,8 @@
 name: CI
-on: [push, workflow_dispatch]
+on:
+  push: {paths-ignore: ["**.md", "docs/**", "screen/recordings/**"]}
+  workflow_dispatch:
+concurrency: {group: ci, cancel-in-progress: true}
 permissions: {contents: read}
 jobs:
   test:

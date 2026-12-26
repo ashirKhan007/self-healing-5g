@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: helm/kind-action@v1.15.0
-      - run: docker build -q -t phone-watcher:dev watcher && kind load docker-image phone-watcher:dev --name chart-testing
+      - run: docker build -q -t phone-watcher:dev -f watcher/Dockerfile . && kind load docker-image phone-watcher:dev --name chart-testing
       - run: bash drill/run.sh ${{ matrix.case }}
         env: {RUN: "${{ matrix.run }}"}
       - if: always()

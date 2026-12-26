@@ -1,0 +1,10 @@
+{
+  "watched_ms": 150000,
+  "note": "Three runs of each case on 26 December 2026, two simulated phones, watched for 150 seconds. Bars show the slowest run.",
+  "rows": [
+    { "name": "Session list and gate killed, without the watcher", "text": "never came back, 3 of 3", "worst": null },
+    { "name": "Session list and gate killed, with the watcher", "text": "12 to 14 s", "worst": 14221 },
+    { "name": "Gate killed, address not fixed, without the watcher", "text": "never came back, 3 of 3", "worst": null },
+    { "name": "Gate killed, address not fixed, with the watcher", "text": "37 to 39 s", "worst": 39050 }
+  ]
+}

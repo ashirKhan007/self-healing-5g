@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>Self-healing 5G</title>
+<meta name="claude:search" content="An interactive 3D replay of a small 5G lab. Two phones, a tower, the core network and the internet are drawn as a toy model, and a watcher reconnects phones that lost their internet. Viewers play, pause and scrub real recorded runs, with and without the watcher, and compare the times.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111418,#f2f4f7);--soft:light-dark(#5b6470,#a3adba);--slab:light-dark(#0a5cff,#1d5fe0);--red:light-dark(#d9201a,#ff6a63);--ok:light-dark(#0a5cff,#7fabff);--rule:light-dark(#d8dde4,#2b323c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,44px) max(16px,calc((100vw - 1240px)/2),4vw)}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.05;margin:0 0 10px;font-weight:800}
+h2{font-size:clamp(24px,3vw,34px);line-height:1.1;margin:0 0 18px;font-weight:800}
+p{max-width:66ch;margin:0 0 12px}.small{font-size:14px;color:var(--soft)}
+#stage{position:relative;height:clamp(340px,56vh,600px);background:var(--slab);overflow:hidden;touch-action:pan-y;cursor:grab}
+#stage canvas{display:block;position:absolute;inset:0}
+.tag{position:absolute;left:0;top:0;color:#fff;font-size:14px;line-height:1.2;font-weight:600;text-align:center;white-space:nowrap;pointer-events:none}
+.tag b{display:block;font-weight:800}.tag.bad b{background:#fff;color:#c4140f;padding:2px 8px;border-radius:4px}
+#clock{position:absolute;left:max(16px,4vw);top:16px;color:#fff;pointer-events:none}
+#clock strong{display:block;font-size:clamp(34px,6vw,60px);line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+#say{position:absolute;right:max(16px,4vw);top:16px;max-width:min(46%,340px);color:#fff;font-weight:600;text-align:right;pointer-events:none}
+@media(max-width:600px){#stage{height:300px}#say{top:auto;bottom:12px;left:16px;right:16px;max-width:none;text-align:left}}
+#bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding-block:14px;border-bottom:1px solid var(--rule)}
+button{font:600 16px Figtree,system-ui,sans-serif;min-height:44px;padding:0 18px;border:2px solid var(--ink);border-radius:6px;background:transparent;color:var(--ink);cursor:pointer}
+button[aria-pressed=true],#play{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+#seek{flex:1 1 200px;min-height:44px;accent-color:var(--ok)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:clamp(24px,4vw,56px)}
+#log{list-style:none;margin:0;padding:0}#log li{display:grid;grid-template-columns:4.5em 1fr;padding:9px 0;border-top:1px solid var(--rule)}
+#log time{font-weight:800;font-variant-numeric:tabular-nums}#log .off{color:var(--soft)}
+.row{margin-bottom:18px}.row div{height:26px;background:var(--rule);margin-top:4px}.row i{display:block;height:100%;background:var(--ok)}.row.never i{background:var(--red)}
+a{color:inherit}
+</style></head><body>
+<header class="band"><h1>Full signal, no internet</h1>
+<p>When a part of a 5G network restarts, a phone can keep full signal and still have no internet until someone toggles airplane mode. This watcher notices it and reconnects the phone.</p></header>
+<div id="stage" role="img" aria-label="3D model: two phones, a tower, the core network and the internet"><div id="clock"><span id="ctext">Loading the recording</span><strong id="cnum"></strong></div><div id="say" aria-live="polite"></div></div>
+<div class="band" id="bar"><button id="with" aria-pressed="true">With the watcher</button><button id="without" aria-pressed="false">Without it</button><button id="play">Pause</button><button id="speed">Speed 2x</button><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in the recording"></div>
+<main>
+<section class="band two"><div><h2>What happened</h2><ol id="log"></ol></div>
+<div><h2>How long the phones were offline</h2><div id="runs"></div><p class="small" id="runnote"></p></div></section>
+<section class="band two"><div><h2>How it decides</h2>
+<p>The network's front desk keeps a list of phones that should be online. The watcher checks each one against the session list and against the internet gate that is really running.</p>
+<p>If they disagree three times in a row, it waits until the core is ready and asks that phone to register again. After two failed tries it stops and calls a person.</p></div>
+<div><h2>What this is not</h2>
+<p>It is a lab. The phones and the tower are simulated, and the numbers come from two phones, not from a live operator.</p>
+<p>The replay shows recorded runs. The clock comes from real web requests sent through the phones about once every one to three seconds, not from the watcher's own opinion.</p></div></section>
+<footer class="band small">Built on <a href="https://github.com/open5gs/open5gs">Open5GS</a>, <a href="https://github.com/aligungr/UERANSIM">UERANSIM</a> and the <a href="https://github.com/Gradiant/5g-charts">Gradiant 5G charts</a>. AI-assisted development.</footer>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const live = location.protocol !== "https:" && new URLSearchParams(location.search).has("live");
+const secs = (ms) => `${Math.floor(ms / 1000)} s`;
+let rec, runs = {}, t = 0, playing = !still, speed = 2, prev = 0;
+
+// ---- what the recording says at time t
+const at = (list, t) => { let x; for (const s of list) { if (s.t > t) break; x = s; } return x; };
+function now() {
+  const step = at(rec.steps, t) ?? rec.steps[0], tr = at(rec.traffic, t);
+  return { step, online: live ? step.phones.every((p) => p.status === "ok") : tr ? tr.on : true, down: step.core === "down" || (t >= 0 && t < (rec.steps.find((s) => s.t > 0)?.t ?? 0)) };
+}
+const parts = () => rec.kill === "upf" ? "The internet gate was" : "The session list and the internet gate were";
+const words = {
+  fault: (e) => e.fault === "forgotten" ? `Phone ${e.id}: the network has forgotten it` : `Phone ${e.id}: the tower still sends its data to the old gate`,
+  repair: (e) => `Phone ${e.id}: asked to register again${e.attempt > 1 ? " (second try)" : ""}`,
+  healed: (e) => `Phone ${e.id}: its records are right again`,
+  "needs-person": (e) => `Phone ${e.id}: two tries failed, a person is called`,
+};
+function story() {
+  const list = live ? [] : [{ t: 0, text: `${parts()} killed` }];
+  const lost = rec.traffic.find((x) => !x.on);
+  for (const x of rec.traffic) list.push({ t: x.t, text: x.on ? "Both phones load web pages again" : "Web pages stop loading" });
+  const up = rec.steps.find((s) => s.t > 0 && s.core === "up");
+  if (up && lost) list.push({ t: up.t, text: "The core is running again" });
+  for (const s of rec.steps) for (const e of s.events) list.push({ t: s.t, text: words[e.type](e) });
+  if (!live && rec.back_online_ms === null) list.push({ t: rec.watched_ms, text: "Still offline when the test ended" });
+  return list.sort((a, b) => a.t - b.t);
+}
+function drawLog() {
+  $("log").replaceChildren(...story().map((x) => { const li = document.createElement("li"), tm = document.createElement("time"); tm.textContent = secs(x.t); li.dataset.t = x.t; li.append(tm, x.text); return li; }));
+}
+
+// ---- the model
+let gl; const C = { white: 0xffffff, pale: 0xcfe0ff, dark: 0x0a2f86, red: 0xff3b30, deep: 0x0847c9 };
+function model() {
+  const box = $("stage"), r = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.shadowMap.enabled = true; box.prepend(r.domElement);
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, 0.1, 200), world = new THREE.Group(); scene.add(world);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x2a60d8, 2.1)); const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(-8, 16, 10); sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 12, bottom: -12 }); scene.add(sun);
+  const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, ...o });
+  const put = (geo, m, x, y, z, to = world) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; to.add(o); return o; };
+  const floor = put(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: 0.22 }), 0, 0, 0); floor.rotation.x = -Math.PI / 2; floor.castShadow = false;
+  // phones
+  const phones = [-2.4, 2.4].map((z) => { const g = new THREE.Group(); g.position.set(-10, 0, z); g.rotation.set(0, 0.62, 0); world.add(g);
+    put(new THREE.BoxGeometry(1.7, 3.3, 0.22), mat(0x14181f), 0, 1.75, 0, g); const scr = mat(C.white, { emissive: C.white, emissiveIntensity: 0.35 }); put(new THREE.BoxGeometry(1.5, 2.95, 0.04), scr, 0, 1.75, 0.12, g);
+    [0, 1, 2, 3].forEach((i) => put(new THREE.BoxGeometry(0.13, 0.14 + i * 0.13, 0.03), mat(0x14181f), 0.12 + i * 0.18, 2.75 + i * 0.065, 0.15, g)); // signal bars stay full
+    return { g, scr }; });
+  // tower
+  const T = new THREE.Group(); T.position.set(-4.2, 0, 0); world.add(T);
+  const leg = (a, b) => { const d = b.clone().sub(a), m = put(new THREE.CylinderGeometry(0.06, 0.06, d.length(), 6), mat(C.white), 0, 0, 0, T); m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); };
+  const ring = (y) => { const w = 1.05 * (1 - y / 7.2); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => new THREE.Vector3(x * w, y, z * w)); };
+  for (let y = 0; y < 6; y += 1.2) { const a = ring(y), b = ring(y + 1.2); a.forEach((p, i) => { leg(p, b[i]); leg(p, b[(i + 1) % 4]); leg(b[i], b[(i + 1) % 4]); }); }
+  [0, 2.1, 4.2].forEach((a) => put(new THREE.BoxGeometry(0.4, 1.3, 0.16), mat(C.pale), Math.sin(a) * 0.5, 5.7, Math.cos(a) * 0.5, T).rotation.y = a);
+  // core
+  put(new THREE.BoxGeometry(6.6, 0.3, 6.4), mat(C.dark), 3, 0.15, 0);
+  const cab = (x, z, w, h) => { const g = new THREE.Group(); g.position.set(x, 0.3, z); world.add(g); const m = mat(C.white); put(new THREE.BoxGeometry(w, h, 1.6), m, 0, h / 2, 0, g); for (let y = 0.4; y < h - 0.2; y += 0.42) put(new THREE.BoxGeometry(w - 0.4, 0.1, 0.04), mat(C.deep), 0, y, 0.82, g); return { g, m, h }; };
+  const desk = cab(0.9, -1.9, 1.9, 2.1), list = cab(5.1, -1.9, 1.9, 2.1), gate = { g: new THREE.Group(), m: mat(C.white), h: 2.7 };
+  gate.g.position.set(3, 0.3, 1.5); gate.g.rotation.y = -0.45; world.add(gate.g); [-1.05, 1.05].forEach((z) => put(new THREE.BoxGeometry(1.1, 2.7, 0.5), gate.m, 0, 1.35, z, gate.g)); put(new THREE.BoxGeometry(1.1, 0.55, 2.6), gate.m, 0, 2.7, 0, gate.g);
+  // internet
+  const globe = new THREE.Group(); globe.position.set(10.3, 2.3, 1.2); world.add(globe); put(new THREE.SphereGeometry(1.9, 40, 24), mat(C.pale), 0, 0, 0, globe);
+  [0, 1, 2].forEach((i) => { const m = put(new THREE.TorusGeometry(1.92, 0.035, 8, 60), mat(C.dark), 0, 0, 0, globe); m.rotation.y = i * Math.PI / 3; }); [-0.9, 0, 0.9].forEach((y) => { const m = put(new THREE.TorusGeometry(Math.sqrt(1.92 ** 2 - y * y), 0.035, 8, 60), mat(C.dark), 0, y, 0, globe); m.rotation.x = Math.PI / 2; });
+  // watcher: an eye above the core
+  const eye = new THREE.Group(); eye.position.set(2.2, 6.4, -0.6); world.add(eye); put(new THREE.SphereGeometry(0.85, 32, 20), mat(C.white), 0, 0, 0, eye); const iris = mat(C.dark); put(new THREE.SphereGeometry(0.46, 24, 16), iris, 0, 0, 0.5, eye);
+  const beamM = new THREE.MeshBasicMaterial({ color: C.white, transparent: true, opacity: 0.2, depthWrite: false }), beams = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.75, 1, 24, 1, true), beamM); world.add(m); return m; });
+  // data
+  const V = (...a) => new THREE.Vector3(...a), paths = [-2.4, 2.4].map((z) => new THREE.CatmullRomCurve3([V(-9.7, 2.2, z), V(-7, 4.8, z / 2), V(-4.2, 5.8, 0), V(-1, 3, 1), V(3, 1.5, 1.5), V(6.5, 1.9, 1.5), V(8.6, 2.3, 1.3)]));
+  const good = mat(C.white, { emissive: C.white, emissiveIntensity: 0.6 }), lost = mat(C.red, { emissive: C.red, emissiveIntensity: 0.6 });
+  const dots = paths.flatMap((p) => Array.from({ length: 9 }, (_, i) => ({ p, o: i / 9, m: put(new THREE.SphereGeometry(0.17, 12, 8), good, 0, 0, 0) })));
+  const tags = [["Phone 1", phones[0].g, 4], ["Phone 2", phones[1].g, 4], ["Tower", T, 7.1], ["Front desk", desk.g, 2.7], ["Session list", list.g, 2.7], ["Internet gate", gate.g, -0.3], ["Internet", globe, 2.4], ["Watcher", eye, 1.4]].map(([name, o, y]) => { const e = document.createElement("div"); e.className = "tag"; const b = document.createElement("b"), s = document.createElement("span"); b.textContent = name; e.append(b, s); box.append(e); return { name, o, y, e, s }; });
+  let yaw = 0, drag = null, W, H;
+  box.addEventListener("pointerdown", (e) => drag = [e.clientX, yaw]); addEventListener("pointermove", (e) => { if (drag) { yaw = Math.max(-0.7, Math.min(0.7, drag[1] + (e.clientX - drag[0]) * 0.004)); draw(); } }); addEventListener("pointerup", () => drag = null);
+  const fit = new ResizeObserver(() => { W = box.clientWidth; H = box.clientHeight; r.setSize(W, H); cam.aspect = W / H; const d = Math.max(23, 45 / cam.aspect); cam.position.set(0, d * 0.42, d); cam.lookAt(0.4, W < 600 ? 3.4 : 3, 0); cam.updateProjectionMatrix(); if (rec) draw(); }); fit.observe(box);
+  const v = V(0, 0, 0), a = V(0, 0, 0), up = V(0, 1, 0);
+  gl = (s, clock) => {
+    world.rotation.y = yaw; const killed = rec.kill === "upf" ? [gate] : [gate, list], on = rec.repair === "on";
+    for (const c of [desk, list, gate]) { const down = s.down && killed.includes(c); c.g.scale.y += ((down ? 0.12 : 1) - c.g.scale.y) * (still ? 1 : 0.18); c.m.color.set(down ? C.red : C.white); }
+    phones.forEach((p) => { p.scr.color.set(s.online ? C.white : C.red); p.scr.emissive.set(s.online ? C.white : C.red); });
+    // lost data stops at the tower when the gate is gone or unknown to it
+    for (const d of dots) { const u = (d.o + clock * 0.00012) % 1; d.m.visible = s.online || u < 0.42; d.p.getPoint(u, d.m.position); if (!s.online && u > 0.33) d.m.position.y -= (u - 0.33) * 55 * (u - 0.33) * 8; d.m.material = s.online ? good : lost; }
+    eye.visible = on; if (!still) eye.position.y = 6.4 + Math.sin(clock * 0.0012) * 0.15;
+    const busy = s.step.phones.map((p) => p.status !== "ok"); eye.rotation.y = busy.some(Boolean) ? -0.9 : Math.sin(clock * 0.0006) * 0.5; iris.color.set(s.step.phones.some((p) => p.status === "needs-person") ? C.red : C.dark);
+    beams.forEach((b, i) => { b.visible = on && s.step.phones[i]?.status === "repairing"; if (!b.visible) return; v.copy(phones[i].g.position).setY(2); a.copy(eye.position); b.position.copy(a).add(v).multiplyScalar(0.5); b.scale.y = a.distanceTo(v); b.quaternion.setFromUnitVectors(up, a.clone().sub(v).normalize()); });
+    r.render(scene, cam);
+    for (const g of tags) { g.o.getWorldPosition(v); v.y = (g.o === globe || g.o === eye ? v.y : 0) + g.y; v.project(cam); const ph = g.name.startsWith("Phone"), core = killed.includes({ "Session list": list, "Internet gate": gate }[g.name]) && s.down;
+      g.s.textContent = ph ? (s.online ? "Online" : "No internet") : core ? "Restarting" : ""; g.e.classList.toggle("bad", ph ? !s.online : core); g.e.style.visibility = g.o === eye && !on ? "hidden" : ""; g.e.style.transform = `translate(${Math.max(44, (v.x + 1) / 2 * W)}px,${(1 - v.y) / 2 * H}px) translate(-50%,${g.o === gate.g ? "26px" : "-100%"})`; g.e.style.fontSize = W < 600 ? "13px" : ""; if (W < 600) { if (["Session list", "Front desk", "Phone 1"].includes(g.name)) g.e.style.visibility = "hidden"; } if (g.name === "Phone 2") g.e.firstChild.textContent = W < 600 ? "Phones" : g.name; }
+  };
+}
+
+function draw(clock = performance.now()) {
+  if (!rec) return; const s = now(), off = rec.traffic.find((x) => !x.on), back = rec.back_online_ms;
+  const gone = off && t >= off.t ? (back !== null && t >= back ? back - off.t : t - off.t) : 0;
+  $("ctext").textContent = live ? "Live from the cluster" : !gone ? (t < 0 ? "Before the failure" : "Failure") : s.online ? "Back online after" : "No internet for"; $("cnum").textContent = live ? "" : secs(gone);
+  const p = s.step.phones, has = (x) => p.some((q) => q.status === x);
+  $("say").textContent = s.down ? `${parts()} killed and must restart` : s.online && !p.some((q) => q.status !== "ok") ? (gone ? "Everything is working again" : "Everything is working") : rec.repair === "off" ? "The network looks healthy, but the phones have no internet" : has("needs-person") ? "The watcher stopped and called a person" : has("repairing") ? "The watcher asks the phones to register again" : has("waiting-for-core") ? "The watcher waits for the core to be ready" : "The watcher checks again before acting";
+  for (const li of $("log").children) li.classList.toggle("off", +li.dataset.t > t);
+  $("seek").value = Math.round((t - start()) / (rec.watched_ms - start()) * 1000);
+  gl?.(s, still ? 0 : clock);
+}
+const start = () => Math.max(-5000, rec.steps[0].t);
+// The replay ends a few seconds after the last thing that happened.
+const end = () => Math.min(rec.watched_ms, rec.back_online_ms === null ? 1e9 : Math.max(rec.back_online_ms, ...rec.steps.map((s) => s.t)) + 12000);
+function tick(c) { const d = Math.min(100, c - prev); prev = c; if (rec && playing && !live) { t += d * speed; if (t > end()) t = start(); } draw(c); if (!still || playing) requestAnimationFrame(tick); }
+function pick(name) { rec = runs[name]; t = start(); $("with").setAttribute("aria-pressed", name === "on"); $("without").setAttribute("aria-pressed", name === "off"); drawLog(); draw(); }
+const setPlay = (x) => { playing = x; $("play").textContent = x ? "Pause" : "Play"; if (x && still) requestAnimationFrame((c) => { prev = c; tick(c); }); };
+$("with").onclick = () => pick("on"); $("without").onclick = () => pick("off"); $("play").onclick = () => setPlay(!playing); setPlay(playing);
+$("speed").onclick = () => { speed = { 1: 2, 2: 5, 5: 1 }[speed]; $("speed").textContent = `Speed ${speed}x`; };
+$("seek").oninput = (e) => { setPlay(false); t = start() + e.target.value / 1000 * (rec.watched_ms - start()); draw(); };
+
+try { model(); } catch (e) { console.error(e); $("say").textContent = "3D is not available here. The log below shows the same run."; }
+const load = (f) => fetch(f).then((r) => { if (!r.ok) throw new Error(`${f}: ${r.status}`); return r.json(); });
+if (live) {
+  $("bar").hidden = true; rec = { kill: "smf+upf", repair: "on", back_online_ms: null, watched_ms: 0, traffic: [], steps: [{ t: 0, core: "up", phones: [], events: [] }] };
+  const t0 = Date.now(); new EventSource("events").onmessage = (m) => { const f = JSON.parse(m.data); rec.steps.push({ t: f.at - t0, core: f.coreReady ? "up" : "down", phones: f.phones.map((p) => ({ ...p, id: p.supi.slice(-1) })), events: f.events.map((e) => ({ ...e, id: e.supi.slice(-1) })) }); if (rec.steps.length > 500) rec.steps.shift(); t = f.at - t0; if (f.events.length) drawLog(); draw(); };
+  requestAnimationFrame(tick);
+} else Promise.all(["on", "off"].map((n) => load(`recordings/${n}.json`)).concat(load("recordings/results.json"))).then(([on, off, all]) => {
+  runs = { on, off }; pick("on"); requestAnimationFrame(tick);
+  $("runs").replaceChildren(...all.rows.map((x) => { const d = document.createElement("div"); d.className = "row" + (x.worst === null ? " never" : ""); const b = document.createElement("div"), i = document.createElement("i"); i.style.width = `${x.worst === null ? 100 : x.worst / all.watched_ms * 100}%`; b.append(i); d.append(`${x.name}: ${x.text}`, b); return d; }));
+  $("runnote").textContent = all.note;
+}).catch((e) => { $("ctext").textContent = "The recording did not load"; console.error(e); });
+}
+</script></body></html>

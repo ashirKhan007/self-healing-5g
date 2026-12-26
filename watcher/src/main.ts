@@ -1,4 +1,5 @@
 import { createServer, type ServerResponse } from "node:http";
+import { readFile } from "node:fs/promises";
 import { look, reconnect } from "./core.ts";
 import { Watcher, type Snapshot, type WatchEvent } from "./watcher.ts";
 
@@ -63,6 +64,9 @@ createServer((req, res) => {
       ...["ok", "suspect", "waiting-for-core", "idle", "repairing", "needs-person"].map((s) => `phone_watcher_phones{status="${s}"} ${by(s)}`),
       `phone_watcher_blind ${wasBlind ? 1 : 0}`, "",
     ].join("\n"));
+  } else if (req.url === "/" || req.url?.startsWith("/?")) {
+    if (req.url === "/") res.writeHead(302, { location: "?live" }).end();
+    else readFile(new URL("../screen/index.html", import.meta.url)).then((html) => res.writeHead(200, { "content-type": "text/html" }).end(html), () => res.writeHead(404).end());
   } else res.writeHead(404).end();
 }).listen(8080);
 

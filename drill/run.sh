@@ -21,7 +21,7 @@ helm install ueransim-gnb oci://registry-1.docker.io/gradiantcharts/ueransim-gnb
 k wait deployment --all --for=condition=Available --timeout=5m
 wait_both 60 || { k rollout restart $PH; k rollout status $PH; sleep 5; wait_both 120; }
 
-sed "s/name: REPAIR, value: \"on\"/name: REPAIR, value: \"$REPAIR\"/" deploy/watcher.yaml | k apply -f - >/dev/null
+sed "s/name: REPAIR, value: \"on\"/name: REPAIR, value: \"$REPAIR\"/; s/MAX_IN_FLIGHT, value: \"20\"/MAX_IN_FLIGHT, value: \"${MAX_IN_FLIGHT:-20}\"/" deploy/watcher.yaml | k apply -f - >/dev/null
 k rollout status deployment/phone-watcher --timeout=2m
 sleep 10 # a few quiet looks first: it must not touch healthy phones
 [[ $(k logs deployment/phone-watcher | grep -c '"type":"\(fault\|repair\)"') == 0 ]] || { echo "watcher acted on a healthy network"; k logs deployment/phone-watcher; exit 1; }
@@ -44,4 +44,9 @@ jq -n --arg kill "$KILL" --arg address $ADDR --arg repair $REPAIR --argjson run 
   '{kill:$kill,address:$address,repair:$repair,run:$run,killed_at:$t0,watched_ms:$watched,back_online_ms:$back,phones:$phones}' | tee "$OUT/$name.json"
 kubectl get --raw "/api/v1/namespaces/$NS/services/phone-watcher:8080/proxy/history" > "$OUT/$name.history.json"
 echo "== watcher"; k logs deployment/phone-watcher
+# The log is the one place every reader of a run can reach, so the recording goes there too.
+echo "== recording $name"; gzip -9c "$OUT/$name.history.json" | base64 -w 4000; echo "== end recording"
+if [[ $REPAIR == on && $back == null ]]; then
+  for d in open5gs-amf open5gs-smf ueransim-gnb-ues ueransim-gnb; do echo "::group::$d"; k logs deployment/$d --tail=600 | grep -v "Uplink data failure"; echo "::endgroup::"; done
+fi
 [[ $REPAIR == off || $back != null ]]

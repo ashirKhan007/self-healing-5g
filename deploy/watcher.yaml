@@ -37,7 +37,9 @@ spec:
       containers:
         - name: watcher
           image: phone-watcher:dev
-          env: [{name: REPAIR, value: "on"}]
+          env:
+            - {name: REPAIR, value: "on"} # off: only watch and report
+            - {name: MAX_IN_FLIGHT, value: "20"} # phones being reconnected at the same time
           readinessProbe: {httpGet: {path: /healthz, port: 8080}}
           resources: {requests: {cpu: 20m, memory: 64Mi}, limits: {memory: 192Mi}}
           securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}

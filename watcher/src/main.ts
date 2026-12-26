@@ -16,7 +16,7 @@ const watcher = new Watcher((e) => {
   pending.push(e);
   totals[e.type]++;
   console.log(JSON.stringify(e));
-}, REPAIR ? {} : { maxInFlight: 0 });
+}, { maxInFlight: REPAIR ? Number(process.env.MAX_IN_FLIGHT ?? 20) : 0 });
 
 function publish(snap?: Snapshot, blind?: string) {
   const phones = [...watcher.phones].map(([supi, st]) => ({ supi, ...st, sessions: snap?.sessions.filter((s) => s.supi === supi) }));

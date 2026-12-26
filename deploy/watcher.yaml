@@ -1,0 +1,43 @@
+# Installed next to Open5GS, in the same namespace. It can read pods and services there and change nothing in Kubernetes.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: phone-watcher}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: phone-watcher}
+rules:
+  - {apiGroups: [""], resources: [pods, services], verbs: [get, list]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: phone-watcher}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: phone-watcher}
+subjects: [{kind: ServiceAccount, name: phone-watcher}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: phone-watcher}
+spec:
+  selector: {app: phone-watcher}
+  ports: [{port: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: phone-watcher}
+spec:
+  replicas: 1
+  strategy: {type: Recreate} # two watchers would each count their own tries
+  selector: {matchLabels: {app: phone-watcher}}
+  template:
+    metadata: {labels: {app: phone-watcher}}
+    spec:
+      serviceAccountName: phone-watcher
+      securityContext: {runAsNonRoot: true, runAsUser: 1000, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: watcher
+          image: phone-watcher:dev
+          env: [{name: REPAIR, value: "on"}]
+          readinessProbe: {httpGet: {path: /healthz, port: 8080}}
+          resources: {requests: {cpu: 20m, memory: 64Mi}, limits: {memory: 192Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}

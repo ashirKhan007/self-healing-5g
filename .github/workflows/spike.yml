@@ -1,0 +1,17 @@
+name: Spike
+on: [push, workflow_dispatch]
+permissions: {contents: read}
+jobs:
+  phone:
+    # MongoDB 8 crashes on the kernels of newer runners (SERVER-121912).
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: {case: [plain, stable, poke]}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: helm/kind-action@v1.15.0
+      - run: bash spike/run.sh ${{ matrix.case }}
+      - if: failure()
+        run: kubectl get pods -A; kubectl -n core-5g get events --sort-by=.lastTimestamp | tail -20

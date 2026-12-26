@@ -9,7 +9,7 @@ const forgotten = (): Snapshot => ({ ...good(), sessions: [] });
 const gone = (): Snapshot => ({ ...good(), phones: [], sessions: [] });
 function setup(opt = {}) {
   const events: WatchEvent[] = [];
-  return { events, types: () => events.map((e) => e.type), w: new Watcher((e) => events.push(e), opt) };
+  return { events, types: () => events.map((e) => e.type), w: new Watcher((e) => events.push(e), { settleMs: 0, ...opt }) };
 }
 
 test("leaves a healthy phone alone", () => {
@@ -42,6 +42,20 @@ test("waits while the core is down, then repairs", () => {
   for (let t = 0; t < 5; t++) assert.deepEqual(w.step({ ...moved(), coreReady: false }, t * 2000), []);
   assert.equal(w.phones.get("a")!.status, "waiting-for-core");
   assert.deepEqual(w.step(moved(), 10000), ["a"]);
+});
+
+test("lets a replaced UPF settle before moving phones to it", () => {
+  const { w } = setup({ confirmPolls: 1, settleMs: 15_000 });
+  w.step(good(), 0);
+  const asked = [];
+  for (let t = 20_000; t <= 40_000; t += 2000) if (w.step(moved(), t).length) asked.push(t);
+  assert.deepEqual(asked, [36_000]);
+});
+
+test("a forgotten phone does not wait for that", () => {
+  const { w } = setup({ confirmPolls: 1, settleMs: 15_000 });
+  w.step(good(), 0);
+  assert.deepEqual(w.step({ ...forgotten(), gates: ["10.0.0.2"] }, 20_000), ["a"]);
 });
 
 test("two failed tries, then a person, and no more tries", () => {

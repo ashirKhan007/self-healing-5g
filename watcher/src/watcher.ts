@@ -20,9 +20,9 @@ export type PhoneState = {
   askedAt?: number;
 };
 export type WatchEvent = { at: number; supi: string; type: "fault" | "repair" | "healed" | "needs-person"; fault?: Fault; attempt?: number; ms?: number; note?: string };
-export type Options = { confirmPolls: number; verifyMs: number; maxAttempts: number; maxInFlight: number };
+export type Options = { confirmPolls: number; verifyMs: number; maxAttempts: number; maxInFlight: number; settleMs: number };
 
-export const defaults: Options = { confirmPolls: 3, verifyMs: 60_000, maxAttempts: 2, maxInFlight: 20 };
+export const defaults: Options = { confirmPolls: 3, verifyMs: 40_000, maxAttempts: 2, maxInFlight: 20, settleMs: 15_000 };
 
 /** Returns what is wrong with a phone, or undefined when its records agree. */
 export function diagnose(phone: Phone, snap: Snapshot): Fault | undefined {
@@ -36,6 +36,8 @@ export function diagnose(phone: Phone, snap: Snapshot): Fault | undefined {
 export class Watcher {
   readonly phones = new Map<string, PhoneState>();
   private readonly opt: Options;
+  private gates = "";
+  private gatesSince = 0;
   private readonly emit: (e: WatchEvent) => void;
 
   constructor(emit: (e: WatchEvent) => void, opt: Partial<Options> = {}) {
@@ -46,6 +48,8 @@ export class Watcher {
   /** Takes one look at the network and returns the phones to reconnect now. */
   step(snap: Snapshot, now: number): string[] {
     const ask: string[] = [];
+    const gates = snap.coreReady ? [...snap.gates].sort().join() : "";
+    if (gates !== this.gates) { this.gates = gates; this.gatesSince = now; }
     let inFlight = [...this.phones.values()].filter((p) => p.status === "repairing").length;
     const listed = new Map(snap.phones.map((p) => [p.supi, p]));
 
@@ -89,6 +93,10 @@ export class Watcher {
 
       // Reconnecting a phone to a core that is still down would only fail and add load.
       if (!snap.coreReady) { st.status = "waiting-for-core"; continue; }
+      // After a UPF is replaced the SMF still counts the old link for a while, then restores its sessions.
+      // A phone that rejoins during that gets a session with no path (seen in 8 of 8 drills).
+      // A forgotten phone has nothing to restore, so it need not wait.
+      if (st.fault === "old-address" && now - this.gatesSince < this.opt.settleMs) { st.status = "waiting-for-core"; continue; }
       // Open5GS cannot page an idle phone for this. It gets a fresh check when it wakes up.
       if (phone && !phone.connected) { st.status = "idle"; continue; }
       if (inFlight >= this.opt.maxInFlight) { st.status = "suspect"; continue; }

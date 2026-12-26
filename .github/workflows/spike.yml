@@ -8,7 +8,7 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix: {case: [plain, stable, poke]}
+      matrix: {case: [upf pod none, upf pod rejoin, smf service none, smf service rejoin, amf service none, amf service rejoin]}
     steps:
       - uses: actions/checkout@v7
       - uses: helm/kind-action@v1.15.0
